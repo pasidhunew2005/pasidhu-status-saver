@@ -14,7 +14,7 @@ jobs:
           gradle-version: 8.7
       - name: Create app
         run: |
-          mkdir -p app/src/main/java/com/pasidhu/status
+          mkdir -p app/src/main/java/com/pasidhu/status app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26 app/src/main/res/values
           cat > settings.gradle <<'EOF'
           rootProject.name='PasidhuStatus'
           include ':app'
@@ -45,44 +45,67 @@ jobs:
                   applicationId 'com.pasidhu.status'
                   minSdk 29
                   targetSdk 34
-                  versionCode 2
-                  versionName '2.0'
+                  versionCode 3
+                  versionName '3.0'
               }
           }
           EOF
+          cat > app/src/main/res/values/colors.xml <<'EOF'
+          <resources><color name="icon_bg">#128C7E</color></resources>
+          EOF
+          cat > app/src/main/res/drawable/ic_fg.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+          <path android:fillColor="#FFFFFF" android:pathData="M47,22h14v28h15L54,76L32,50h15z"/>
+          <path android:fillColor="#FFFFFF" android:pathData="M28,82h52v9H28z"/>
+          </vector>
+          EOF
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+          <background android:drawable="@color/icon_bg"/>
+          <foreground android:drawable="@drawable/ic_fg"/>
+          </adaptive-icon>
+          EOF
+          cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-          <application android:label="Pasidhu Status Saver" android:theme="@android:style/Theme.Material.Light">
+          <application android:label="Pasidhu Status Saver" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:theme="@android:style/Theme.Material.NoActionBar">
           <activity android:name=".MainActivity" android:exported="true">
           <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
           </activity></application></manifest>
           EOF
           cat > app/src/main/java/com/pasidhu/status/MainActivity.java <<'EOF'
           package com.pasidhu.status;
-          import android.app.*;import android.content.*;import android.database.Cursor;import android.graphics.*;import android.media.MediaMetadataRetriever;import android.net.Uri;import android.os.*;import android.provider.*;import android.view.*;import android.widget.*;import java.io.*;import java.util.*;
+          import android.app.*;import android.content.*;import android.database.Cursor;import android.graphics.*;import android.graphics.drawable.GradientDrawable;import android.media.MediaMetadataRetriever;import android.net.Uri;import android.os.*;import android.provider.*;import android.view.*;import android.widget.*;import java.io.*;import java.util.*;
           public class MainActivity extends Activity{
-          GridView grid;ArrayList<String> names=new ArrayList<>(),ids=new ArrayList<>(),mimes=new ArrayList<>();Uri tree;BaseAdapter ad;
+          GridView grid;ArrayList<String> names=new ArrayList<>(),ids=new ArrayList<>(),mimes=new ArrayList<>();Uri tree;BaseAdapter ad;TextView count;
+          GradientDrawable round(int c,int r){GradientDrawable g=new GradientDrawable();g.setColor(c);g.setCornerRadius(r);return g;}
           protected void onCreate(Bundle b){super.onCreate(b);
-          LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(24,24,24,24);
-          TextView t=new TextView(this);t.setText("Pasidhu Status Saver");t.setTextSize(24);l.addView(t);
-          TextView s=new TextView(this);s.setText("Status ekak obapuwama save wenawa. Aluth status balala awith REFRESH obanna.");l.addView(s);
-          Button btn=new Button(this);btn.setText("STATUS FOLDER EKA SELECT KARANNA");l.addView(btn);
-          Button ref=new Button(this);ref.setText("REFRESH");l.addView(ref);
-          grid=new GridView(this);grid.setNumColumns(3);grid.setHorizontalSpacing(8);grid.setVerticalSpacing(8);l.addView(grid);setContentView(l);
+          LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setBackgroundColor(Color.parseColor("#0B141A"));
+          LinearLayout head=new LinearLayout(this);head.setOrientation(1);head.setPadding(40,50,40,35);head.setBackgroundColor(Color.parseColor("#075E54"));
+          TextView t=new TextView(this);t.setText("Pasidhu Status Saver");t.setTextSize(26);t.setTextColor(Color.WHITE);t.setTypeface(null,Typeface.BOLD);head.addView(t);
+          count=new TextView(this);count.setText("Status ekak obapuwama Gallery ekata save wenawa");count.setTextColor(Color.parseColor("#D9FDD3"));count.setPadding(0,8,0,0);head.addView(count);l.addView(head);
+          LinearLayout row=new LinearLayout(this);row.setPadding(24,24,24,10);
+          Button btn=new Button(this);btn.setText("📁 FOLDER");btn.setTextColor(Color.WHITE);btn.setBackground(round(Color.parseColor("#25D366"),40));
+          Button ref=new Button(this);ref.setText("↻ REFRESH");ref.setTextColor(Color.WHITE);ref.setBackground(round(Color.parseColor("#128C7E"),40));
+          LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.setMargins(8,0,8,0);
+          row.addView(btn,bp);row.addView(ref,bp);l.addView(row);
+          grid=new GridView(this);grid.setNumColumns(3);grid.setHorizontalSpacing(10);grid.setVerticalSpacing(10);grid.setPadding(24,14,24,24);l.addView(grid);setContentView(l);
           ad=new BaseAdapter(){
           public int getCount(){return names.size();}
           public Object getItem(int p){return names.get(p);}
           public long getItemId(int p){return p;}
           public View getView(int p,View v,ViewGroup parent){
           FrameLayout f;ImageView img;TextView play;
-          if(v==null){f=new FrameLayout(MainActivity.this);f.setLayoutParams(new GridView.LayoutParams(-1,380));
-          img=new ImageView(MainActivity.this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);img.setBackgroundColor(Color.LTGRAY);
+          if(v==null){f=new FrameLayout(MainActivity.this);f.setLayoutParams(new GridView.LayoutParams(-1,400));f.setBackground(round(Color.parseColor("#1F2C34"),28));f.setClipToOutline(true);
+          img=new ImageView(MainActivity.this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);
           f.addView(img,new FrameLayout.LayoutParams(-1,-1));
-          play=new TextView(MainActivity.this);play.setTextSize(34);play.setTextColor(Color.WHITE);play.setShadowLayer(6,2,2,Color.BLACK);
-          FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);f.addView(play,lp);
+          play=new TextView(MainActivity.this);play.setTextSize(36);play.setTextColor(Color.WHITE);play.setShadowLayer(8,2,2,Color.BLACK);
+          f.addView(play,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+          TextView dl=new TextView(MainActivity.this);dl.setText("⬇");dl.setTextSize(20);dl.setTextColor(Color.WHITE);dl.setShadowLayer(8,2,2,Color.BLACK);dl.setPadding(0,0,18,10);
+          f.addView(dl,new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END));
           f.setTag(new Object[]{img,play});}
           else{f=(FrameLayout)v;Object[] o=(Object[])f.getTag();img=(ImageView)o[0];play=(TextView)o[1];}
-          boolean video=mimes.get(p).startsWith("video");play.setText(video?"▶":"");
+          play.setText(mimes.get(p).startsWith("video")?"▶":"");
           img.setImageBitmap(null);String key=ids.get(p);img.setTag(key);
           new Thread(()->{Bitmap bmp=thumb(p);runOnUiThread(()->{if(key.equals(img.getTag())&&bmp!=null)img.setImageBitmap(bmp);});}).start();
           return f;}};
@@ -109,16 +132,18 @@ jobs:
           while(cur!=null&&cur.moveToNext()){String mime=cur.getString(2);
           if(mime!=null&&(mime.startsWith("image")||mime.startsWith("video"))){ids.add(cur.getString(0));names.add(cur.getString(1));mimes.add(mime);}}
           if(cur!=null)cur.close();}catch(Exception e){Toast.makeText(this,"Error: "+e.getMessage(),1).show();}
-          ad.notifyDataSetChanged();Toast.makeText(this,names.size()+" status hambuna",0).show();}
+          ad.notifyDataSetChanged();count.setText(names.size()+" status hambuna • Obapuwama save wenawa");}
           void save(int pos){try{
           Uri src=DocumentsContract.buildDocumentUriUsingTree(tree,ids.get(pos));
           String name=names.get(pos);String mime=mimes.get(pos);
-          ContentValues cv=new ContentValues();cv.put(MediaStore.Downloads.DISPLAY_NAME,name);
-          cv.put(MediaStore.Downloads.MIME_TYPE,mime);cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/PasidhuStatus");
-          Uri out=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
+          Uri collection=mime.startsWith("video")?MediaStore.Video.Media.EXTERNAL_CONTENT_URI:MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+          String path=mime.startsWith("video")?"Movies/PasidhuStatus":"Pictures/PasidhuStatus";
+          ContentValues cv=new ContentValues();cv.put(MediaStore.MediaColumns.DISPLAY_NAME,name);
+          cv.put(MediaStore.MediaColumns.MIME_TYPE,mime);cv.put(MediaStore.MediaColumns.RELATIVE_PATH,path);
+          Uri out=getContentResolver().insert(collection,cv);
           InputStream in=getContentResolver().openInputStream(src);OutputStream os=getContentResolver().openOutputStream(out);
           byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)os.write(buf,0,n);in.close();os.close();
-          Toast.makeText(this,"Save una! Download/PasidhuStatus balanna",1).show();
+          Toast.makeText(this,"Gallery ekata save una! ✅",1).show();
           }catch(Exception e){Toast.makeText(this,"Save error: "+e.getMessage(),1).show();}}
           }
           EOF
