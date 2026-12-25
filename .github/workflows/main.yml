@@ -1,0 +1,84 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Create app
+        run: |
+          mkdir -p app/src/main/java/com/pasidhu/status
+          cat > settings.gradle <<'EOF'
+          rootProject.name='PasidhuStatus'
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          buildscript{repositories{google();mavenCentral()}dependencies{classpath 'com.android.tools.build:gradle:8.5.2'}}
+          allprojects{repositories{google();mavenCentral()}}
+          EOF
+          cat > app/build.gradle <<'EOF'
+          apply plugin: 'com.android.application'
+          android{namespace 'com.pasidhu.status';compileSdk 34
+          defaultConfig{applicationId 'com.pasidhu.status';minSdk 29;targetSdk 34;versionCode 1;versionName '1.0'}}
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          <application android:label="Pasidhu Status Saver" android:theme="@android:style/Theme.Material.Light">
+          <activity android:name=".MainActivity" android:exported="true">
+          <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+          </activity></application></manifest>
+          EOF
+          cat > app/src/main/java/com/pasidhu/status/MainActivity.java <<'EOF'
+          package com.pasidhu.status;
+          import android.app.*;import android.content.*;import android.database.Cursor;import android.net.Uri;import android.os.*;import android.provider.*;import android.view.View;import android.widget.*;import java.io.*;import java.util.*;
+          public class MainActivity extends Activity{
+          ListView list;ArrayAdapter<String> ad;ArrayList<String> names=new ArrayList<>(),ids=new ArrayList<>();Uri tree;
+          protected void onCreate(Bundle b){super.onCreate(b);
+          LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(30,30,30,30);
+          TextView t=new TextView(this);t.setText("Pasidhu Status Saver");t.setTextSize(24);l.addView(t);
+          TextView s=new TextView(this);s.setText("Button eka obala WhatsApp > Media > .Statuses folder eka select karanna. Ita passe status ekak obapuwama save wenawa.");l.addView(s);
+          Button btn=new Button(this);btn.setText("STATUS FOLDER EKA SELECT KARANNA");l.addView(btn);
+          list=new ListView(this);l.addView(list);setContentView(l);
+          ad=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,names);list.setAdapter(ad);
+          btn.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);startActivityForResult(i,1);});
+          list.setOnItemClickListener((p,v,pos,id)->save(pos));
+          String saved=getSharedPreferences("x",0).getString("tree",null);
+          if(saved!=null){tree=Uri.parse(saved);load();}
+          }
+          protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);
+          if(r==1&&c==RESULT_OK&&d!=null){tree=d.getData();
+          getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+          getSharedPreferences("x",0).edit().putString("tree",tree.toString()).apply();load();}}
+          void load(){names.clear();ids.clear();try{
+          String docId=DocumentsContract.getTreeDocumentId(tree);
+          Uri child=DocumentsContract.buildChildDocumentsUriUsingTree(tree,docId);
+          Cursor cur=getContentResolver().query(child,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null);
+          while(cur!=null&&cur.moveToNext()){String mime=cur.getString(2);
+          if(mime!=null&&(mime.startsWith("image")||mime.startsWith("video"))){ids.add(cur.getString(0));names.add(cur.getString(1));}}
+          if(cur!=null)cur.close();}catch(Exception e){Toast.makeText(this,"Error: "+e.getMessage(),1).show();}
+          ad.notifyDataSetChanged();
+          Toast.makeText(this,names.size()+" status hambuna",0).show();}
+          void save(int pos){try{
+          Uri src=DocumentsContract.buildDocumentUriUsingTree(tree,ids.get(pos));
+          String name=names.get(pos);String mime=getContentResolver().getType(src);
+          ContentValues cv=new ContentValues();cv.put(MediaStore.Downloads.DISPLAY_NAME,name);
+          cv.put(MediaStore.Downloads.MIME_TYPE,mime);cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/PasidhuStatus");
+          Uri out=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
+          InputStream in=getContentResolver().openInputStream(src);OutputStream os=getContentResolver().openOutputStream(out);
+          byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)os.write(buf,0,n);in.close();os.close();
+          Toast.makeText(this,"Save una! Download/PasidhuStatus balanna",1).show();
+          }catch(Exception e){Toast.makeText(this,"Save error: "+e.getMessage(),1).show();}}
+          }
+          EOF
+      - run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pasidhu-Status-Saver-APK
+          path: app/build/outputs/apk/debug/*.apk
