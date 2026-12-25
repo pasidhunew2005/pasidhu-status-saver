@@ -20,13 +20,35 @@ jobs:
           include ':app'
           EOF
           cat > build.gradle <<'EOF'
-          buildscript{repositories{google();mavenCentral()}dependencies{classpath 'com.android.tools.build:gradle:8.5.2'}}
-          allprojects{repositories{google();mavenCentral()}}
+          buildscript {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+              dependencies {
+                  classpath 'com.android.tools.build:gradle:8.5.2'
+              }
+          }
+          allprojects {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
           EOF
           cat > app/build.gradle <<'EOF'
           apply plugin: 'com.android.application'
-          android{namespace 'com.pasidhu.status';compileSdk 34
-          defaultConfig{applicationId 'com.pasidhu.status';minSdk 29;targetSdk 34;versionCode 1;versionName '1.0'}}
+          android {
+              namespace 'com.pasidhu.status'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.pasidhu.status'
+                  minSdk 29
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
