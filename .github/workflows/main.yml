@@ -45,8 +45,8 @@ jobs:
                   applicationId 'com.pasidhu.status'
                   minSdk 29
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '2.0'
               }
           }
           EOF
@@ -59,37 +59,60 @@ jobs:
           EOF
           cat > app/src/main/java/com/pasidhu/status/MainActivity.java <<'EOF'
           package com.pasidhu.status;
-          import android.app.*;import android.content.*;import android.database.Cursor;import android.net.Uri;import android.os.*;import android.provider.*;import android.view.View;import android.widget.*;import java.io.*;import java.util.*;
+          import android.app.*;import android.content.*;import android.database.Cursor;import android.graphics.*;import android.media.MediaMetadataRetriever;import android.net.Uri;import android.os.*;import android.provider.*;import android.view.*;import android.widget.*;import java.io.*;import java.util.*;
           public class MainActivity extends Activity{
-          ListView list;ArrayAdapter<String> ad;ArrayList<String> names=new ArrayList<>(),ids=new ArrayList<>();Uri tree;
+          GridView grid;ArrayList<String> names=new ArrayList<>(),ids=new ArrayList<>(),mimes=new ArrayList<>();Uri tree;BaseAdapter ad;
           protected void onCreate(Bundle b){super.onCreate(b);
-          LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(30,30,30,30);
+          LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(24,24,24,24);
           TextView t=new TextView(this);t.setText("Pasidhu Status Saver");t.setTextSize(24);l.addView(t);
-          TextView s=new TextView(this);s.setText("Button eka obala WhatsApp > Media > .Statuses folder eka select karanna. Ita passe status ekak obapuwama save wenawa.");l.addView(s);
+          TextView s=new TextView(this);s.setText("Status ekak obapuwama save wenawa. Aluth status balala awith REFRESH obanna.");l.addView(s);
           Button btn=new Button(this);btn.setText("STATUS FOLDER EKA SELECT KARANNA");l.addView(btn);
-          list=new ListView(this);l.addView(list);setContentView(l);
-          ad=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,names);list.setAdapter(ad);
+          Button ref=new Button(this);ref.setText("REFRESH");l.addView(ref);
+          grid=new GridView(this);grid.setNumColumns(3);grid.setHorizontalSpacing(8);grid.setVerticalSpacing(8);l.addView(grid);setContentView(l);
+          ad=new BaseAdapter(){
+          public int getCount(){return names.size();}
+          public Object getItem(int p){return names.get(p);}
+          public long getItemId(int p){return p;}
+          public View getView(int p,View v,ViewGroup parent){
+          FrameLayout f;ImageView img;TextView play;
+          if(v==null){f=new FrameLayout(MainActivity.this);f.setLayoutParams(new GridView.LayoutParams(-1,380));
+          img=new ImageView(MainActivity.this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);img.setBackgroundColor(Color.LTGRAY);
+          f.addView(img,new FrameLayout.LayoutParams(-1,-1));
+          play=new TextView(MainActivity.this);play.setTextSize(34);play.setTextColor(Color.WHITE);play.setShadowLayer(6,2,2,Color.BLACK);
+          FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER);f.addView(play,lp);
+          f.setTag(new Object[]{img,play});}
+          else{f=(FrameLayout)v;Object[] o=(Object[])f.getTag();img=(ImageView)o[0];play=(TextView)o[1];}
+          boolean video=mimes.get(p).startsWith("video");play.setText(video?"▶":"");
+          img.setImageBitmap(null);String key=ids.get(p);img.setTag(key);
+          new Thread(()->{Bitmap bmp=thumb(p);runOnUiThread(()->{if(key.equals(img.getTag())&&bmp!=null)img.setImageBitmap(bmp);});}).start();
+          return f;}};
+          grid.setAdapter(ad);
           btn.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);startActivityForResult(i,1);});
-          list.setOnItemClickListener((p,v,pos,id)->save(pos));
+          ref.setOnClickListener(v->{if(tree!=null)load();});
+          grid.setOnItemClickListener((p,v,pos,id)->save(pos));
           String saved=getSharedPreferences("x",0).getString("tree",null);
-          if(saved!=null){tree=Uri.parse(saved);load();}
-          }
+          if(saved!=null){tree=Uri.parse(saved);load();}}
+          Bitmap thumb(int p){try{Uri src=DocumentsContract.buildDocumentUriUsingTree(tree,ids.get(p));
+          if(mimes.get(p).startsWith("video")){MediaMetadataRetriever r=new MediaMetadataRetriever();
+          ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(src,"r");r.setDataSource(fd.getFileDescriptor());
+          Bitmap bmp=r.getFrameAtTime(0);r.release();fd.close();return bmp;}
+          InputStream in=getContentResolver().openInputStream(src);Bitmap bmp=BitmapFactory.decodeStream(in);in.close();return bmp;
+          }catch(Exception e){return null;}}
           protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);
           if(r==1&&c==RESULT_OK&&d!=null){tree=d.getData();
           getContentResolver().takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION);
           getSharedPreferences("x",0).edit().putString("tree",tree.toString()).apply();load();}}
-          void load(){names.clear();ids.clear();try{
+          void load(){names.clear();ids.clear();mimes.clear();try{
           String docId=DocumentsContract.getTreeDocumentId(tree);
           Uri child=DocumentsContract.buildChildDocumentsUriUsingTree(tree,docId);
           Cursor cur=getContentResolver().query(child,new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE},null,null,null);
           while(cur!=null&&cur.moveToNext()){String mime=cur.getString(2);
-          if(mime!=null&&(mime.startsWith("image")||mime.startsWith("video"))){ids.add(cur.getString(0));names.add(cur.getString(1));}}
+          if(mime!=null&&(mime.startsWith("image")||mime.startsWith("video"))){ids.add(cur.getString(0));names.add(cur.getString(1));mimes.add(mime);}}
           if(cur!=null)cur.close();}catch(Exception e){Toast.makeText(this,"Error: "+e.getMessage(),1).show();}
-          ad.notifyDataSetChanged();
-          Toast.makeText(this,names.size()+" status hambuna",0).show();}
+          ad.notifyDataSetChanged();Toast.makeText(this,names.size()+" status hambuna",0).show();}
           void save(int pos){try{
           Uri src=DocumentsContract.buildDocumentUriUsingTree(tree,ids.get(pos));
-          String name=names.get(pos);String mime=getContentResolver().getType(src);
+          String name=names.get(pos);String mime=mimes.get(pos);
           ContentValues cv=new ContentValues();cv.put(MediaStore.Downloads.DISPLAY_NAME,name);
           cv.put(MediaStore.Downloads.MIME_TYPE,mime);cv.put(MediaStore.Downloads.RELATIVE_PATH,"Download/PasidhuStatus");
           Uri out=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv);
